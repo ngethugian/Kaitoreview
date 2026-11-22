@@ -85,6 +85,7 @@
         .card-thumb-wrap { position: relative; width: 100%; aspect-ratio: 16/9; background: #000;}
         .card-thumb { width: 100%; height: 100%; object-fit: cover; }
         .badge-hot { position: absolute; top: 10px; left: 10px; background: #ef4444; color: #fff; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
+        .badge-ep-count { position: absolute; top: 10px; right: 10px; background: rgba(139, 92, 246, 0.9); color: #fff; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 10px; backdrop-filter: blur(4px); }
         .badge-date { position: absolute; bottom: 10px; right: 10px; background: rgba(0,0,0,0.75); color: #fff; font-size: 11px; padding: 4px 9px; border-radius: 10px; backdrop-filter: blur(4px); }
         
         .card-info { padding: 16px; display: flex; flex-direction: column; flex-grow: 1;}
@@ -104,8 +105,22 @@
         .player-wrapper iframe, .player-wrapper video { width: 100%; height: 100%; border: none; }
         
         .detail-info { max-width: 1000px; margin: 20px auto; padding: 0 20px; }
-        .detail-title { font-size: 22px; font-weight: 800; margin-bottom: 10px; }
+        .detail-title { font-size: 22px; font-weight: 800; margin-bottom: 10px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .current-ep-badge { display: none; font-size: 13px; font-weight: 700; background: var(--primary); color: #fff; padding: 4px 12px; border-radius: 20px; }
         .detail-meta { display: flex; gap: 15px; color: var(--text-sub); font-size: 13px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 15px;}
+
+        /* KHUNG DANH SÁCH TẬP PHIM / AUDIO (MỚI) */
+        .episode-section { display: none; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 14px; padding: 16px; margin-bottom: 20px; box-shadow: var(--shadow); }
+        .episode-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+        .episode-header h3 { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; color: var(--text-main); }
+        .episode-nav-btns { display: flex; gap: 8px; }
+        .ep-nav-btn { background: var(--bg-body); border: 1px solid var(--border-color); color: var(--text-main); padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: 0.2s; }
+        .ep-nav-btn:hover:not(:disabled) { background: var(--primary); border-color: var(--primary); color: #fff; }
+        .ep-nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .episode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; max-height: 230px; overflow-y: auto; padding-right: 4px; }
+        .ep-btn { background: var(--bg-body); border: 1px solid var(--border-color); color: var(--text-main); padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.25s; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ep-btn:hover { border-color: var(--primary); color: var(--primary); }
+        .ep-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 4px 12px rgba(139, 92, 246, 0.45); }
         
         .action-buttons { display: flex; gap: 10px; margin-bottom: 20px; overflow-x: auto; scrollbar-width: none; }
         .action-btn { background: var(--bg-surface); border: 1px solid var(--border-color); color: var(--text-main); padding: 10px 20px; border-radius: 30px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; white-space: nowrap; transition: 0.3s; }
@@ -261,10 +276,25 @@
         <div class="player-wrapper" id="player-container"></div>
 
         <div class="detail-info">
-            <h1 class="detail-title" id="detail-title">Tiêu đề video</h1>
+            <h1 class="detail-title">
+                <span id="detail-title">Tiêu đề video</span>
+                <span class="current-ep-badge" id="current-ep-badge"></span>
+            </h1>
             <div class="detail-meta">
                 <span><i class="fa-regular fa-calendar"></i> <span id="detail-date">...</span></span>
                 <span><i class="fa-solid fa-folder"></i> <span id="detail-cat">...</span></span>
+            </div>
+
+            <!-- DANH SÁCH TẬP (TỰ HIỆN KHI CÓ TỪ 2 TẬP TRỞ LÊN) -->
+            <div class="episode-section" id="episode-section">
+                <div class="episode-header">
+                    <h3><i class="fa-solid fa-list-ol" style="color:var(--primary);"></i> Danh sách tập (<span id="ep-count">0</span>)</h3>
+                    <div class="episode-nav-btns">
+                        <button class="ep-nav-btn" id="btn-prev-ep" onclick="changeEpisode(-1)"><i class="fa-solid fa-chevron-left"></i> Tập trước</button>
+                        <button class="ep-nav-btn" id="btn-next-ep" onclick="changeEpisode(1)">Tập sau <i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                </div>
+                <div class="episode-grid" id="episode-grid"></div>
             </div>
 
             <div class="action-buttons">
@@ -344,6 +374,8 @@
 
         let allData = [];
         let currentItem = null;
+        let currentEpisodes = [];
+        let currentEpIndex = 0;
         let currentUser = null;
 
         document.addEventListener('DOMContentLoaded', async () => {
@@ -354,13 +386,92 @@
             document.getElementById('global-loader').style.opacity = '0';
             setTimeout(() => document.getElementById('global-loader').style.display = 'none', 500);
             
-            // Khởi động bộ đếm kiểm tra quảng cáo mỗi 5 giây
+            // Tự chuyển tập tiếp theo khi nghe hết 1 tập Audio
+            const globalAudio = document.getElementById('global-audio');
+            globalAudio.addEventListener('ended', () => {
+                if (currentEpisodes.length > 1 && currentEpIndex < currentEpisodes.length - 1) {
+                    showToast("Đang chuyển sang tập tiếp theo...");
+                    selectEpisode(currentEpIndex + 1, false, true);
+                }
+            });
+
             startAdCheckLoop();
         });
 
+        /* ---- HỆ THỐNG TÁCH DANH SÁCH TẬP TỪ GOOGLE SHEET ---- */
+        function parseEpisodes(rawUrl) {
+            if (!rawUrl) return [];
+            const lines = String(rawUrl)
+                .split(/\r?\n|;;/)
+                .map(s => s.trim())
+                .filter(Boolean);
+
+            return lines.map((line, idx) => {
+                if (line.includes('|')) {
+                    const parts = line.split('|');
+                    const title = parts[0].trim() || `Tập ${idx + 1}`;
+                    const url = parts.slice(1).join('|').trim();
+                    return { title, url };
+                }
+                return { title: `Tập ${idx + 1}`, url: line };
+            });
+        }
+
+        function renderEpisodeList() {
+            const section = document.getElementById('episode-section');
+            const grid = document.getElementById('episode-grid');
+            const badge = document.getElementById('current-ep-badge');
+
+            const hasMultiple = currentEpisodes.length > 1 || (currentEpisodes.length === 1 && String(currentItem.videoUrl || '').includes('|'));
+
+            if (!hasMultiple) {
+                section.style.display = 'none';
+                badge.style.display = 'none';
+                return;
+            }
+
+            section.style.display = 'block';
+            badge.style.display = 'inline-block';
+            badge.innerText = currentEpisodes[currentEpIndex]?.title || '';
+            document.getElementById('ep-count').innerText = currentEpisodes.length;
+
+            grid.innerHTML = currentEpisodes.map((ep, idx) => `
+                <button class="ep-btn ${idx === currentEpIndex ? 'active' : ''}" onclick="selectEpisode(${idx})">
+                    ${ep.title}
+                </button>
+            `).join('');
+
+            document.getElementById('btn-prev-ep').disabled = currentEpIndex <= 0;
+            document.getElementById('btn-next-ep').disabled = currentEpIndex >= currentEpisodes.length - 1;
+        }
+
+        function changeEpisode(step) {
+            const nextIdx = currentEpIndex + step;
+            if (nextIdx >= 0 && nextIdx < currentEpisodes.length) {
+                selectEpisode(nextIdx);
+            }
+        }
+
+        function selectEpisode(index, isInitial = false, isAutoNext = false) {
+            if (index < 0 || index >= currentEpisodes.length) return;
+
+            // Khi người dùng bấm đổi tập và đã đủ 10 phút -> mở quảng cáo trước
+            if (!isInitial && !isAutoNext && index !== currentEpIndex) {
+                if (checkAndTriggerAd()) {
+                    showToast("Đang mở quảng cáo... Vui lòng bấm lại tập để xem!");
+                    return;
+                }
+            }
+
+            currentEpIndex = index;
+            localStorage.setItem('kaito_last_ep_' + currentItem.id, index.toString());
+            renderEpisodeList();
+
+            const ep = currentEpisodes[currentEpIndex];
+            loadMediaPlayer(ep.url, !isInitial);
+        }
+
         /* ---- HỆ THỐNG KIỂM SOÁT QUẢNG CÁO NGHIÊM NGẶT ---- */
-        
-        // Trả về TRUE nếu nhảy sang tab quảng cáo thành công.
         function checkAndTriggerAd() {
             if (AD_LINKS.length === 0) return false;
             
@@ -380,7 +491,6 @@
             return false;
         }
 
-        // Loop kiểm tra đang xem được 10 phút chưa, nếu đủ thì bật popup ép xem quảng cáo
         function startAdCheckLoop() {
             setInterval(() => {
                 let lastAdTime = parseInt(localStorage.getItem('kaito_last_ad_time') || '0');
@@ -390,7 +500,6 @@
                                  (document.getElementById('mini-player').style.display === 'flex');
                 
                 if (isWatching && (now - lastAdTime >= AD_COOLDOWN_MS)) {
-                    // Tạm dừng nhạc nếu đang phát
                     const globalAudio = document.getElementById('global-audio');
                     if(globalAudio && !globalAudio.paused) globalAudio.pause();
                     
@@ -399,7 +508,6 @@
             }, 5000); 
         }
 
-        // Hàm chạy khi người dùng bấm nút ở màn hình đen 10 phút
         function executeForceAd() {
             let currentAdIndex = parseInt(localStorage.getItem('kaito_ad_index') || '0');
             const adUrl = AD_LINKS[currentAdIndex];
@@ -410,13 +518,11 @@
             window.open(adUrl, '_blank');
             document.getElementById('force-ad-overlay').style.display = 'none';
             
-            // Tiếp tục nhạc
             const globalAudio = document.getElementById('global-audio');
             if(globalAudio && globalAudio.src) globalAudio.play();
         }
 
-        /* ---- CÁC HÀM CŨ ĐƯỢC GIỮ NGUYÊN BÊN DƯỚI ---- */
-
+        /* ---- ĐĂNG NHẬP & BÌNH LUẬN ---- */
         function checkLoginStatus() {
             let savedUser = localStorage.getItem('kaito_user');
             if (savedUser) {
@@ -545,12 +651,15 @@
 
         function createCardHTML(v) {
             let hotBadge = v.isHot ? '<span class="badge-hot">HOT</span>' : '';
+            let eps = parseEpisodes(v.videoUrl);
+            let epBadge = eps.length > 1 ? `<span class="badge-ep-count">${eps.length} tập</span>` : '';
             let dateBadge = v.date ? `<span class="badge-date">${v.date}</span>` : '';
             return `
                 <div class="card" onclick="openDetail(${v.id})">
                     <div class="card-thumb-wrap">
                         <img class="card-thumb" src="${v.thumbnail}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1578632767115-351597cf2477?w=600'">
                         ${hotBadge}
+                        ${epBadge}
                         ${dateBadge}
                     </div>
                     <div class="card-info">
@@ -578,7 +687,6 @@
         }
 
         function openDetail(id) {
-            // ĐIỀU KIỆN 1: NẾU BẤM VIDEO MÀ ĐỦ GIỜ XEM QUẢNG CÁO -> CHẶN MỞ VIDEO, CHUYỂN TAB.
             if (checkAndTriggerAd()) {
                 showToast("Đang mở quảng cáo... Vui lòng bấm vào lại Video để xem!");
                 return; 
@@ -594,6 +702,7 @@
             document.getElementById('main-view').style.display = 'none';
             document.getElementById('list-view').style.display = 'none';
             document.getElementById('detail-view').style.display = 'block';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
 
             document.getElementById('detail-title').innerText = currentItem.title;
             document.getElementById('detail-date').innerText = currentItem.date || 'Đang cập nhật';
@@ -603,10 +712,28 @@
             checkFavoriteStatus();
 
             const playerWrap = document.getElementById('player-container');
-            if (isSameVideo && playerWrap.innerHTML.trim() !== '') return;
+            if (isSameVideo && playerWrap.innerHTML.trim() !== '') {
+                renderEpisodeList();
+                return;
+            }
 
-            let url = (currentItem.videoUrl || '').trim();
-            let isAudioMode = url.includes('.mp3') || isCategoryMatch(currentItem.category, 'Audio');
+            // Tách danh sách tập và mở lại tập đang xem dở (nếu có)
+            currentEpisodes = parseEpisodes(currentItem.videoUrl);
+            let savedEp = parseInt(localStorage.getItem('kaito_last_ep_' + currentItem.id) || '0');
+            if (isNaN(savedEp) || savedEp < 0 || savedEp >= currentEpisodes.length) savedEp = 0;
+
+            if (currentEpisodes.length > 0) {
+                selectEpisode(savedEp, true);
+            } else {
+                document.getElementById('episode-section').style.display = 'none';
+                document.getElementById('current-ep-badge').style.display = 'none';
+                playerWrap.innerHTML = '<div style="display:flex;height:100%;align-items:center;justify-content:center;color:#94a3b8;">Nội dung đang được cập nhật...</div>';
+            }
+        }
+
+        function loadMediaPlayer(url, autoStartAudio = false) {
+            const playerWrap = document.getElementById('player-container');
+            url = (url || '').trim();
 
             function getYouTubeEmbedUrl(ytUrl) {
                 const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=|shorts\/)([^#\&\?]*).*/;
@@ -625,6 +752,11 @@
 
             const ytEmbed = getYouTubeEmbedUrl(url);
             const biliEmbed = getBilibiliEmbedUrl(url);
+            const isAudioMode = (!url.toLowerCase().endsWith('.mp4')) && (
+                url.toLowerCase().includes('.mp3') ||
+                url.toLowerCase().includes('.m4a') ||
+                isCategoryMatch(currentItem.category, 'Audio')
+            );
 
             if (ytEmbed) {
                 playerWrap.innerHTML = `<iframe src="${ytEmbed}?autoplay=1&rel=0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
@@ -633,14 +765,20 @@
                 playerWrap.innerHTML = `<iframe src="${biliEmbed}" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true"></iframe>`;
             }
             else if (isAudioMode) {
+                const epLabel = currentEpisodes.length > 1 ? ` (${currentEpisodes[currentEpIndex].title})` : '';
                 playerWrap.innerHTML = `
                     <div style="background:var(--bg-surface); width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding: 20px; position:relative;">
                         <img id="detail-audio-thumb" src="${currentItem.thumbnail}" style="width:140px; height:140px; border-radius:50%; object-fit:cover; margin-bottom:25px; box-shadow: 0 4px 15px rgba(0,0,0,0.6);">
-                        <div id="custom-play-btn" onclick="startAudio('${url}')" style="background:var(--primary); width:70px; height:70px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:28px; color:#fff; cursor:pointer; box-shadow:0 6px 20px rgba(139, 92, 246, 0.6); transition:0.3s; z-index:10; animation: pulse 2s infinite;">
+                        <div id="custom-play-btn" onclick="startCurrentAudio()" style="background:var(--primary); width:70px; height:70px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:28px; color:#fff; cursor:pointer; box-shadow:0 6px 20px rgba(139, 92, 246, 0.6); transition:0.3s; z-index:10; animation: pulse 2s infinite;">
                             <i class="fa-solid fa-play" style="margin-left: 5px;"></i>
                         </div>
-                        <p id="audio-hint-text" style="margin-top:15px; font-weight:bold; color:var(--text-sub);">Nhấn để phát (Hỗ trợ lướt web nền)</p>
+                        <p id="audio-hint-text" style="margin-top:15px; font-weight:bold; color:var(--text-sub); text-align:center;">Nhấn để phát${epLabel} (Hỗ trợ lướt web nền)</p>
                     </div>`;
+                
+                // Nếu người dùng bấm chuyển sang tập khác -> phát luôn không cần bấm Play thêm lần nữa
+                if (autoStartAudio) {
+                    startCurrentAudio(true);
+                }
             } 
             else if (url.toLowerCase().endsWith('.mp4')) {
                 playerWrap.innerHTML = `<video controls autoplay style="width: 100%; height: 100%; object-fit: contain; background: #000;"><source src="${url}" type="video/mp4"></video>`;
@@ -659,21 +797,25 @@
             }
         }
 
-        function startAudio(url) {
-            // ĐIỀU KIỆN 1 MỞ RỘNG: Dành riêng cho Audio. Nếu bấm Play mà bị dính quảng cáo thì sẽ chặn Audio lại.
-            if (checkAndTriggerAd()) {
+        function startCurrentAudio(skipAdCheck = false) {
+            if (!skipAdCheck && checkAndTriggerAd()) {
                 showToast("Đang mở quảng cáo... Vui lòng nhấn Play lại lần nữa!");
                 return; 
             }
 
+            const ep = currentEpisodes[currentEpIndex];
+            if (!ep) return;
+
             const miniPlayer = document.getElementById('mini-player');
             miniPlayer.style.display = 'flex';
             document.getElementById('mini-thumb').src = currentItem.thumbnail;
-            document.getElementById('mini-title').innerText = currentItem.title;
+            
+            const epSuffix = currentEpisodes.length > 1 ? ` - ${ep.title}` : '';
+            document.getElementById('mini-title').innerText = currentItem.title + epSuffix;
 
             const audioEl = document.getElementById('global-audio');
-            audioEl.src = url;
-            audioEl.play();
+            audioEl.src = ep.url;
+            audioEl.play().catch(() => {});
 
             const thumb = document.getElementById('detail-audio-thumb');
             if (thumb) thumb.style.animation = 'spin 10s linear infinite';
@@ -682,7 +824,10 @@
             if (btn) btn.style.display = 'none';
 
             const hint = document.getElementById('audio-hint-text');
-            if (hint) { hint.innerText = "Đang phát audio. Bạn có thể lướt web tiếp!"; hint.style.color = "var(--primary)"; }
+            if (hint) {
+                hint.innerText = `Đang phát${epSuffix}. Bạn có thể lướt web tiếp!`;
+                hint.style.color = "var(--primary)";
+            }
         }
 
         function closeMiniPlayer() {
