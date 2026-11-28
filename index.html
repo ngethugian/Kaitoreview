@@ -39,6 +39,7 @@
             transition: background 0.3s, color 0.3s; 
             padding-bottom: 70px; 
         }
+        body.is-landscape { overflow: hidden !important; }
         a { text-decoration: none; color: inherit; }
 
         #global-loader { position: fixed; inset: 0; background: var(--bg-body); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: 0.5s; }
@@ -102,14 +103,59 @@
 
         #detail-view { display: none; padding-top: 10px; padding-bottom: 50px;}
         .player-wrapper { max-width: 1000px; margin: 0 auto; background: #000; aspect-ratio: 16/9; position: relative; border-radius: 16px; overflow: hidden; box-shadow: var(--shadow);}
-        .player-wrapper iframe, .player-wrapper video { width: 100%; height: 100%; border: none; }
+        .player-wrapper iframe, .player-wrapper video { width: 100%; height: 100%; border: none; display: block; }
+
+        /* CHẾ ĐỘ TOÀN MÀN HÌNH & XOAY NGANG (HOẠT ĐỘNG CẢ TRÊN IPHONE) */
+        .player-wrapper:fullscreen {
+            max-width: none;
+            width: 100%;
+            height: 100%;
+            border-radius: 0;
+        }
+        .player-wrapper.landscape-mode {
+            position: fixed !important;
+            top: 50% !important;
+            left: 50% !important;
+            width: 100vh !important;
+            width: 100dvh !important;
+            height: 100vw !important;
+            height: 100dvw !important;
+            max-width: none !important;
+            aspect-ratio: auto !important;
+            transform: translate(-50%, -50%) rotate(90deg) !important;
+            z-index: 99998 !important;
+            border-radius: 0 !important;
+            margin: 0 !important;
+            background: #000 !important;
+        }
+        #btn-exit-landscape {
+            display: none;
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            z-index: 30;
+            background: rgba(15, 23, 42, 0.8);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.35);
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            align-items: center;
+            gap: 6px;
+            backdrop-filter: blur(6px);
+        }
+        .player-wrapper.landscape-mode #btn-exit-landscape {
+            display: flex;
+        }
         
         .detail-info { max-width: 1000px; margin: 20px auto; padding: 0 20px; }
         .detail-title { font-size: 22px; font-weight: 800; margin-bottom: 10px; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
         .current-ep-badge { display: none; font-size: 13px; font-weight: 700; background: var(--primary); color: #fff; padding: 4px 12px; border-radius: 20px; }
         .detail-meta { display: flex; gap: 15px; color: var(--text-sub); font-size: 13px; margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 15px;}
 
-        /* KHUNG DANH SÁCH TẬP PHIM / AUDIO (MỚI) */
+        /* KHUNG DANH SÁCH TẬP PHIM / AUDIO */
         .episode-section { display: none; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 14px; padding: 16px; margin-bottom: 20px; box-shadow: var(--shadow); }
         .episode-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
         .episode-header h3 { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; color: var(--text-main); }
@@ -126,6 +172,8 @@
         .action-btn { background: var(--bg-surface); border: 1px solid var(--border-color); color: var(--text-main); padding: 10px 20px; border-radius: 30px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; white-space: nowrap; transition: 0.3s; }
         .action-btn:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
         .action-btn.active { color: #ef4444; border-color: #ef4444; }
+        .action-btn.rotate-btn { border-color: var(--primary); color: var(--primary); }
+        .action-btn.rotate-btn:hover { background: var(--primary); color: #fff; }
 
         .detail-desc { font-size: 15px; line-height: 1.6; color: var(--text-sub); background: var(--bg-surface); padding: 15px; border-radius: 12px; border: 1px solid var(--border-color);}
 
@@ -273,7 +321,12 @@
 
     <!-- TRANG CHI TIẾT VIDEO -->
     <div id="detail-view">
-        <div class="player-wrapper" id="player-container"></div>
+        <div class="player-wrapper" id="player-container">
+            <button id="btn-exit-landscape" onclick="exitLandscapeMode()">
+                <i class="fa-solid fa-compress"></i> Thoát xoay ngang
+            </button>
+            <div id="player-content" style="width:100%; height:100%;"></div>
+        </div>
 
         <div class="detail-info">
             <h1 class="detail-title">
@@ -298,6 +351,7 @@
             </div>
 
             <div class="action-buttons">
+                <button class="action-btn rotate-btn" id="btn-rotate" onclick="toggleLandscapeMode()"><i class="fa-solid fa-rotate"></i> Xoay Ngang</button>
                 <button class="action-btn" id="btn-fav" onclick="toggleFavorite()"><i class="fa-solid fa-heart"></i> Yêu Thích</button>
                 <button class="action-btn" onclick="copyLink()"><i class="fa-solid fa-link"></i> Sao Chép Link</button>
                 <button class="action-btn" onclick="shareSocial()"><i class="fa-solid fa-share-nodes"></i> Chia Sẻ</button>
@@ -364,7 +418,7 @@
     <script>
         const API_URL = 'https://script.google.com/macros/s/AKfycbzuU0M9xSDUtqtu-Hzx9SHhfFTMtWTsOKH7ewkBhgh-pG_Gs4tZyXJhm1tdhLPrmLdE/exec';
         
-      const AD_LINKS = [
+        const AD_LINKS = [
             'https://vt.tiktok.com/ZS9PCdtrdf8rV-xqyzz/',
             'https://vt.tiktok.com/ZS9PVeqCJxtA2-aX4vQ/'
         ];
@@ -386,7 +440,6 @@
             document.getElementById('global-loader').style.opacity = '0';
             setTimeout(() => document.getElementById('global-loader').style.display = 'none', 500);
             
-            // Tự chuyển tập tiếp theo khi nghe hết 1 tập Audio
             const globalAudio = document.getElementById('global-audio');
             globalAudio.addEventListener('ended', () => {
                 if (currentEpisodes.length > 1 && currentEpIndex < currentEpisodes.length - 1) {
@@ -397,6 +450,53 @@
 
             startAdCheckLoop();
         });
+
+        /* ---- CHẾ ĐỘ XOAY NGANG & TOÀN MÀN HÌNH ---- */
+        async function toggleLandscapeMode() {
+            const playerWrap = document.getElementById('player-container');
+
+            // Nếu đang ở chế độ xoay ngang -> thoát
+            if (playerWrap.classList.contains('landscape-mode') || document.fullscreenElement) {
+                exitLandscapeMode();
+                return;
+            }
+
+            const isPortrait = window.innerHeight > window.innerWidth;
+
+            // Thử Fullscreen gốc + khóa xoay ngang (hỗ trợ tốt trên Android / PC)
+            if (playerWrap.requestFullscreen) {
+                try {
+                    await playerWrap.requestFullscreen();
+                    if (isPortrait && screen.orientation && screen.orientation.lock) {
+                        await screen.orientation.lock('landscape').catch(() => {});
+                    }
+                    return;
+                } catch (e) {
+                    // Fallback xuống CSS xoay ngang bên dưới (iPhone Safari)
+                }
+            }
+
+            // Chế độ xoay ngang giả lập cho iPhone / trình duyệt không hỗ trợ lock orientation
+            if (isPortrait) {
+                playerWrap.classList.add('landscape-mode');
+                document.body.classList.add('is-landscape');
+            } else {
+                showToast("Màn hình của bạn đang ở chế độ ngang!");
+            }
+        }
+
+        function exitLandscapeMode() {
+            const playerWrap = document.getElementById('player-container');
+            playerWrap.classList.remove('landscape-mode');
+            document.body.classList.remove('is-landscape');
+
+            if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+            if (screen.orientation && screen.orientation.unlock) {
+                try { screen.orientation.unlock(); } catch (e) {}
+            }
+        }
 
         /* ---- HỆ THỐNG TÁCH DANH SÁCH TẬP TỪ GOOGLE SHEET ---- */
         function parseEpisodes(rawUrl) {
@@ -455,7 +555,6 @@
         function selectEpisode(index, isInitial = false, isAutoNext = false) {
             if (index < 0 || index >= currentEpisodes.length) return;
 
-            // Khi người dùng bấm đổi tập và đã đủ 10 phút -> mở quảng cáo trước
             if (!isInitial && !isAutoNext && index !== currentEpIndex) {
                 if (checkAndTriggerAd()) {
                     showToast("Đang mở quảng cáo... Vui lòng bấm lại tập để xem!");
@@ -500,6 +599,7 @@
                                  (document.getElementById('mini-player').style.display === 'flex');
                 
                 if (isWatching && (now - lastAdTime >= AD_COOLDOWN_MS)) {
+                    exitLandscapeMode();
                     const globalAudio = document.getElementById('global-audio');
                     if(globalAudio && !globalAudio.paused) globalAudio.pause();
                     
@@ -680,6 +780,7 @@
             renderHome(cat, document.getElementById('searchBox').value);
         }
         function goHome() {
+            exitLandscapeMode();
             document.getElementById('main-view').style.display = 'block';
             document.getElementById('detail-view').style.display = 'none';
             document.getElementById('list-view').style.display = 'none';
@@ -711,13 +812,12 @@
 
             checkFavoriteStatus();
 
-            const playerWrap = document.getElementById('player-container');
-            if (isSameVideo && playerWrap.innerHTML.trim() !== '') {
+            const playerContent = document.getElementById('player-content');
+            if (isSameVideo && playerContent.innerHTML.trim() !== '') {
                 renderEpisodeList();
                 return;
             }
 
-            // Tách danh sách tập và mở lại tập đang xem dở (nếu có)
             currentEpisodes = parseEpisodes(currentItem.videoUrl);
             let savedEp = parseInt(localStorage.getItem('kaito_last_ep_' + currentItem.id) || '0');
             if (isNaN(savedEp) || savedEp < 0 || savedEp >= currentEpisodes.length) savedEp = 0;
@@ -727,12 +827,13 @@
             } else {
                 document.getElementById('episode-section').style.display = 'none';
                 document.getElementById('current-ep-badge').style.display = 'none';
-                playerWrap.innerHTML = '<div style="display:flex;height:100%;align-items:center;justify-content:center;color:#94a3b8;">Nội dung đang được cập nhật...</div>';
+                playerContent.innerHTML = '<div style="display:flex;height:100%;align-items:center;justify-content:center;color:#94a3b8;">Nội dung đang được cập nhật...</div>';
             }
         }
 
         function loadMediaPlayer(url, autoStartAudio = false) {
-            const playerWrap = document.getElementById('player-container');
+            const playerContent = document.getElementById('player-content');
+            const rotateBtn = document.getElementById('btn-rotate');
             url = (url || '').trim();
 
             function getYouTubeEmbedUrl(ytUrl) {
@@ -758,15 +859,36 @@
                 isCategoryMatch(currentItem.category, 'Audio')
             );
 
+            if (rotateBtn) rotateBtn.style.display = isAudioMode ? 'none' : 'flex';
+
             if (ytEmbed) {
-                playerWrap.innerHTML = `<iframe src="${ytEmbed}?autoplay=1&rel=0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+                playerContent.innerHTML = `
+                    <iframe 
+                        src="${ytEmbed}?autoplay=1&rel=0&fs=1&playsinline=1" 
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" 
+                        allowfullscreen 
+                        webkitallowfullscreen 
+                        mozallowfullscreen 
+                        referrerpolicy="strict-origin-when-cross-origin">
+                    </iframe>`;
             }
             else if (biliEmbed) {
-                playerWrap.innerHTML = `<iframe src="${biliEmbed}" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true"></iframe>`;
+                playerContent.innerHTML = `
+                    <iframe 
+                        src="${biliEmbed}" 
+                        scrolling="no" 
+                        border="0" 
+                        frameborder="no" 
+                        framespacing="0" 
+                        allow="autoplay; fullscreen; encrypted-media; picture-in-picture" 
+                        allowfullscreen 
+                        webkitallowfullscreen 
+                        mozallowfullscreen>
+                    </iframe>`;
             }
             else if (isAudioMode) {
                 const epLabel = currentEpisodes.length > 1 ? ` (${currentEpisodes[currentEpIndex].title})` : '';
-                playerWrap.innerHTML = `
+                playerContent.innerHTML = `
                     <div style="background:var(--bg-surface); width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding: 20px; position:relative;">
                         <img id="detail-audio-thumb" src="${currentItem.thumbnail}" style="width:140px; height:140px; border-radius:50%; object-fit:cover; margin-bottom:25px; box-shadow: 0 4px 15px rgba(0,0,0,0.6);">
                         <div id="custom-play-btn" onclick="startCurrentAudio()" style="background:var(--primary); width:70px; height:70px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:28px; color:#fff; cursor:pointer; box-shadow:0 6px 20px rgba(139, 92, 246, 0.6); transition:0.3s; z-index:10; animation: pulse 2s infinite;">
@@ -775,13 +897,12 @@
                         <p id="audio-hint-text" style="margin-top:15px; font-weight:bold; color:var(--text-sub); text-align:center;">Nhấn để phát${epLabel} (Hỗ trợ lướt web nền)</p>
                     </div>`;
                 
-                // Nếu người dùng bấm chuyển sang tập khác -> phát luôn không cần bấm Play thêm lần nữa
                 if (autoStartAudio) {
                     startCurrentAudio(true);
                 }
             } 
             else if (url.toLowerCase().endsWith('.mp4')) {
-                playerWrap.innerHTML = `<video controls autoplay style="width: 100%; height: 100%; object-fit: contain; background: #000;"><source src="${url}" type="video/mp4"></video>`;
+                playerContent.innerHTML = `<video controls autoplay playsinline webkit-playsinline style="width: 100%; height: 100%; object-fit: contain; background: #000;"><source src="${url}" type="video/mp4"></video>`;
             }
             else if (url.includes('drive.google.com')) {
                 let driveId = '';
@@ -790,10 +911,10 @@
                 if (match1) driveId = match1[1];
                 else if (match2) driveId = match2[1];
                 let cleanDriveUrl = driveId ? `https://drive.google.com/file/d/${driveId}/preview` : url;
-                playerWrap.innerHTML = `<iframe src="${cleanDriveUrl}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+                playerContent.innerHTML = `<iframe src="${cleanDriveUrl}" allow="autoplay; fullscreen" allowfullscreen webkitallowfullscreen mozallowfullscreen></iframe>`;
             }
             else {
-                playerWrap.innerHTML = `<iframe src="${url}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+                playerContent.innerHTML = `<iframe src="${url}" allow="autoplay; fullscreen" allowfullscreen webkitallowfullscreen mozallowfullscreen></iframe>`;
             }
         }
 
@@ -874,6 +995,7 @@
         }
 
         function showListView(type) {
+            exitLandscapeMode();
             document.getElementById('main-view').style.display = 'none';
             document.getElementById('detail-view').style.display = 'none';
             document.getElementById('list-view').style.display = 'block';
